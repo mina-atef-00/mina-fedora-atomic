@@ -14,7 +14,7 @@ section "STAGE 3: Core Desktop + Filesystems + Networking"
 # Enable COPR repositories needed for this layer
 log "INFO" "Enabling COPR repositories..."
 copr_enable_quiet dejan/rpms
-copr_enable_quiet avengemedia/dms
+copr_enable_quiet duxlabs/dux-repo
 
 PKGS=(
   # Core Desktop
@@ -22,7 +22,7 @@ PKGS=(
   "libdwarf"
   "dms"
   "greetd"
-  "dms-greeter"
+  "dux-greeter"
   "qt5ct"
   "qt6ct"
   "power-profiles-daemon"
@@ -50,7 +50,6 @@ PKGS=(
   "cabextract"
   "fontconfig"
   "xorg-x11-font-utils"
-  "nautilus-python"
   "greetd-selinux"
   "p7zip"
   "p7zip-plugins"

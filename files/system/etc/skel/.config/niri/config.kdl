@@ -106,7 +106,7 @@ window-rule {
 
 window-rule {
     match app-id="zen"
-    match app-id="org.gnome.Nautilus"
+    match app-id="dev.duxlabs.files"
     match app-id="caja"
     default-column-width { proportion 0.61; }
 }
@@ -216,7 +216,7 @@ binds {
     Mod+Alt+WheelScrollUp   { switch-preset-column-width-back; }
 
     // -- Apps & Scripts --
-    Mod+Shift+E { spawn "nautilus"; }
+    Mod+Shift+E { spawn "dfiles"; }
     Mod+Shift+T { spawn "kitty" "-e" "btm"; }
     Mod+Shift+O { spawn "kitty" "-e" "opencode"; }
     Mod+Shift+S { spawn "gamemoderun" "flatpak" "run" "com.heroicgameslauncher.hgl"; }

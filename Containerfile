@@ -11,7 +11,7 @@ COPY files /files
 # STAGE 1: BASE SETUP
 # Base OS + cleanup + environment prep
 # ============================================================================
-FROM ghcr.io/ublue-os/base-main:44 AS base
+FROM ghcr.io/ublue-os/base-main:45 AS base
 
 FROM base AS setup
 ARG HOST_PROFILE
@@ -28,11 +28,11 @@ RUN --mount=type=cache,dst=/var/cache \
 # ============================================================================
 # STAGE 2: KERNEL MODULES (Akmods)
 # Common + NVIDIA (conditional on profile)
-# NOTE: These tags must match the kernel version in base-main:43
+# NOTE: These tags must match the kernel version in base-main:45
 # Check https://github.com/ublue-os/akmods/pkgs/container/akmods for available tags
 # ============================================================================
-FROM ghcr.io/ublue-os/akmods:main-44 AS akmods-common
-FROM ghcr.io/ublue-os/akmods-nvidia-open:main-44 AS akmods-nvidia
+FROM ghcr.io/ublue-os/akmods:main-45 AS akmods-common
+FROM ghcr.io/ublue-os/akmods-nvidia-open:main-45 AS akmods-nvidia
 
 FROM setup AS akmods
 COPY --from=akmods-common /rpms /tmp/akmods-common
