@@ -1,6 +1,6 @@
 # mina-fedora-atomic
 
-![Empty desktop: niri with Dank Material Shell, no windows open](docs/img/desktop-empty.png)
+![Empty desktop: niri with Dux, no windows open](docs/img/desktop-empty.png)
 
 ![The image running: bootc status on the booted machine](docs/img/bootc-status.png)
 
@@ -19,14 +19,14 @@ general-purpose distribution: the README documents how I build it.
 
 ## What is mine and what is inherited
 
-The build starts from Universal Blue's public `ghcr.io/ublue-os/base-main:44` image,
-a Fedora 44 base for bootc systems. That base OS, its kernel and its package set are
+The build starts from Universal Blue's public `ghcr.io/ublue-os/base-main:45` image,
+a Fedora 45 base for bootc systems. That base OS, its kernel and its package set are
 inherited. Everything this repository adds is custom: the Containerfile, the eight
 build scripts under `files/scripts/`, and the system and per-profile config files
 under `files/system/` and `files/profiles/`.
 
 The Containerfile has twelve `FROM` stages. Three of them pull upstream images
-(`base-main:44` and the two `akmods` images). The other nine are the build chain: one
+(`base-main:45` and the two `akmods` images). The other nine are the build chain: one
 copies `files/` into the build context, and eight each run one script from
 `files/scripts/`:
 
@@ -35,7 +35,7 @@ copies `files/` into the build context, and eight each run one script from
 | `ctx` | (build context) | Copies `files/` into the build context |
 | `setup` | `base.sh` | Pre-cleanup, environment prep, makes `/opt` immutable |
 | `akmods` | `akmods.sh` | Enables RPM Fusion, installs common akmods (`v4l2loopback`, `ublue-os-addons`) and, for the `asus` profile, the NVIDIA open kernel modules and userspace drivers |
-| `core` | `core.sh` | Core desktop, filesystems and networking; enables the COPR repos used later |
+| `core` | `core.sh` | Core desktop, filesystems and networking; enables the COPR repos used later (including `duxlabs/dux-repo` for Dux) |
 | `media` | `media.sh` | Multimedia, codecs, editors, Git |
 | `apps` | `apps.sh` | CLI and GUI tools, remaining COPRs, sets Fish as the default shell, records the COPR list so `final.sh` can disable it |
 | `profile` | `profile.sh` | Profile-specific drivers, systemd units and configs; copies `files/profiles/<profile>/` and the shared `files/system/` tree into the image |
@@ -45,7 +45,7 @@ copies `files/` into the build context, and eight each run one script from
 Baked-in system config lives in `files/system/` (dnf config, `environment.d`, greetd,
 `sshd` on port 2200, sysusers, polkit rules, udev rules for controllers and bootc
 kernel args) and per-profile hardware files in `files/profiles/{asus,lnvo}/`. The
-desktop is niri with Dank Material Shell, shipped as skel configs.
+desktop is niri with Dux, shipped as skel configs.
 
 ## Requirements
 
@@ -80,11 +80,11 @@ just check       # validate Justfile syntax
 just lint        # shellcheck every *.sh
 ```
 
-### Verified build
+### Verified build (historical, F44)
 
 Run 2026-09-17 from a fresh `--depth 1` clone on a Fedora Atomic 44 host (kernel
 `7.1.5-201.fc44.x86_64`, rootless podman 5.8.4). Wall time about 40 minutes, almost
-all of it pulling the 6.2 GB `base-main:44` image and the two akmods images. The tail
+all of it pulling the 6.2 GB `ghcr.io/ublue-os/base-main` (F44 tag at the time) image and the two akmods images. The tail
 of the log:
 
 ```console

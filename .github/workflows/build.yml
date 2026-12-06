@@ -39,10 +39,10 @@ jobs:
         include:
           - profile: lnvo
             image_name: mina-fedora-atomic-laptop
-            base_image: ghcr.io/ublue-os/base-main:latest
+            base_image: ghcr.io/ublue-os/base-main:45
           - profile: asus
             image_name: mina-fedora-atomic-desktop
-            base_image: ghcr.io/ublue-os/base-main:latest
+            base_image: ghcr.io/ublue-os/base-main:45
 
     permissions:
       contents: read

@@ -373,7 +373,7 @@ log_check() {
 print_header() {
     local image_name="${1:-mina-fedora-atomic}"
     local profile="${2:-default}"
-    local base_ref="${3:-ghcr.io/ublue-os/base-main:43}"
+    local base_ref="${3:-ghcr.io/ublue-os/base-main:45}"
     local timestamp
     timestamp="$(date '+%Y-%m-%d %H:%M:%S')"
     

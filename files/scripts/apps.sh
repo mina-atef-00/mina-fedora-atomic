@@ -54,8 +54,7 @@ PKGS=(
 
   # GUI Utilities
   "kitty"
-  "nautilus"
-  "file-roller"
+  "dux-files"
   "qalculate-gtk"
   "audacity"
   "sox"
