@@ -1,0 +1,42 @@
+---
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Shell scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6
+
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+
+      - name: Bash syntax
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find files/scripts -type f -name '*.sh')
+          for file in "${files[@]}"; do
+            bash -n "$file"
+          done
+
+      - name: ShellCheck
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find files/scripts -type f -name '*.sh')
+          shellcheck --severity=warning -x "${files[@]}"
+
+      - name: Helper library tests
+        run: bash files/scripts/tests/test-lib.sh

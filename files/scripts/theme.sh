@@ -5,7 +5,7 @@ source "/ctx/files/scripts/lib.sh"
 
 log_init
 
-start_phase "Cleanup"
+start_phase "Theming & Fonts"
 
 log "INFO" "Theming & Fonts..."
 
@@ -30,7 +30,7 @@ FONT_PKGS=(
   "google-noto-sans-cjk-vf-fonts"
 )
 
-dnf_install_quiet "${FONT_PKGS[@]}"
+dnf_install "${FONT_PKGS[@]}"
 
 # Install external fonts (Nerd Fonts, etc.)
 log "INFO" "Installing external fonts..."
@@ -90,10 +90,10 @@ install_external_fonts() {
 
   rm -rf "$TMP_DIR"
 
-  [[ -d "$FONTS_DIR" ]] && {
+  if [[ -d "$FONTS_DIR" ]]; then
     find "$FONTS_DIR" -type d -exec chmod 755 {} + 2>/dev/null || true
     find "$FONTS_DIR" -type f -exec chmod 644 {} + 2>/dev/null || true
-  }
+  fi
 
   log "INFO" "External fonts installed"
 }
@@ -122,11 +122,14 @@ change_papirus_folders_colors() {
   chmod +x "${TMP_DIR}/papirus-folders"
   cp "${TMP_DIR}/papirus-folders" /usr/bin/
 
-  # Apply the color
-  if [ -d "/usr/share/icons/Papirus" ]; then
-    log "INFO" "Applying $1 color to Papirus theme..."
-    papirus-folders -C "$1"
-  else
+  # Apply the color to both light and dark variants (GTK uses Papirus-Dark)
+  for theme in Papirus Papirus-Dark; do
+    if [ -d "/usr/share/icons/${theme}" ]; then
+      log "INFO" "Applying $1 color to ${theme} theme..."
+      papirus-folders -C "$1" -t "${theme}"
+    fi
+  done
+  if [ ! -d "/usr/share/icons/Papirus" ]; then
     log "WARN" "Papirus icon theme not found. Skipping coloring."
   fi
 
@@ -179,12 +182,12 @@ mkdir -p /etc/skel/.config
 # Apply any custom themes from context
 if [ -d "/ctx/files/themes" ]; then
   log "INFO" "Installing custom themes..."
-  cp -r /ctx/files/themes/* /usr/share/themes/ 2>/dev/null || true
+  cp -R /ctx/files/themes/* /usr/share/themes/ 2>/dev/null || true
 fi
 
 if [ -d "/ctx/files/icons" ]; then
   log "INFO" "Installing custom icons..."
-  cp -r /ctx/files/icons/* /usr/share/icons/ 2>/dev/null || true
+  cp -R /ctx/files/icons/* /usr/share/icons/ 2>/dev/null || true
 fi
 
 # Apply Papirus folder colors

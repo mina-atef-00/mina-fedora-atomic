@@ -1,6 +1,5 @@
-export image_name := env("IMAGE_NAME", "image-template")
 export default_tag := env("DEFAULT_TAG", "latest")
-export bib_image := env("BIB_IMAGE", "quay.io/centos-bootc/bootc-image-builder:latest")
+export bib_image := env("BIB_IMAGE", "quay.io/centos-bootc/bootc-image-builder@sha256:fcf6e822d93d9f3edbb8a09db0226b7e211ec732e8ad0199b89f22b13b94ebf6")
 
 alias build-vm := build-qcow2
 alias rebuild-vm := rebuild-qcow2
@@ -87,6 +86,8 @@ build target_image profile tag="latest":
     BUILD_ARGS=()
     BUILD_ARGS+=("--build-arg" "HOST_PROFILE={{ profile }}")
     BUILD_ARGS+=("--build-arg" "IMAGE_NAME={{ target_image }}")
+    BUILD_ARGS+=("--build-arg" "BASE_IMAGE=${BASE_IMAGE:-ghcr.io/ublue-os/base-main:45}")
+    BUILD_ARGS+=("--build-arg" "FEDORA_VERSION=${FEDORA_VERSION:-45}")
 
     echo "🏗️ Building localhost/{{ target_image }} for profile: {{ profile }}..."
 
@@ -161,7 +162,6 @@ _build-bib $target_image $tag $type $config: (_rootful_load_image target_image t
     set -euo pipefail
 
     args="--type ${type} "
-    args+="--use-librepo=True "
     args+="--rootfs=btrfs"
 
     BUILDTMP=$(mktemp -p "${PWD}" -d -t _build-bib.XXXXXXXXXX)
@@ -262,10 +262,6 @@ rebuild-qcow2 $target_image $tag=default_tag: && (_rebuild-bib target_image tag 
 [group('Build Virtal Machine Image')]
 rebuild-raw $target_image $tag=default_tag: && (_rebuild-bib target_image tag "raw" "disk_config/disk.toml")
 
-# Rebuild an ISO virtual machine image
-[group('Build Virtal Machine Image')]
-rebuild-iso $target_image $tag=default_tag: && (_rebuild-bib target_image tag "iso" "disk_config/iso.toml")
-
 # Run a virtual machine with the specified image type and configuration
 _run-vm $target_image $tag $type $config:
     #!/usr/bin/env bash
@@ -315,10 +311,6 @@ run-vm-qcow2 $target_image $tag=default_tag: && (_run-vm target_image tag "qcow2
 # Run a virtual machine from a RAW image
 [group('Run Virtal Machine')]
 run-vm-raw $target_image $tag=default_tag: && (_run-vm target_image tag "raw" "disk_config/disk.toml")
-
-# Run a virtual machine from an ISO
-[group('Run Virtal Machine')]
-run-vm-iso $target_image $tag=default_tag: && (_run-vm target_image tag "iso" "disk_config/iso.toml")
 
 # Run a virtual machine using systemd-vmspawn
 [group('Run Virtal Machine')]

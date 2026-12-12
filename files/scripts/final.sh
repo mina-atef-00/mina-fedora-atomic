@@ -7,35 +7,6 @@ log_init
 
 start_phase "Finalization"
 
-collect_build_metrics() {
-    local duration
-    duration=$(get_build_duration)
-    
-    local layers=8
-    local packages_installed
-    local packages_removed="${PACKAGES_REMOVED:-0}"
-    
-    packages_installed=$(rpm -qa | wc -l)
-    
-    local image_size
-    image_size=$(du -sh /usr 2>/dev/null | cut -f1 || echo "unknown")
-    
-    local date_str
-    date_str=$(date +%Y%m%d)
-    
-    local tags="latest
-latest.${date_str}
-${date_str}"
-    
-    echo "$duration|$image_size|$packages_installed|$packages_removed|$tags|$layers"
-}
-
-# Note: image_size uses 'du -sh /usr' as a proxy metric because the actual
-# container image size is not available during build (image not yet finalized).
-# This provides a reasonable approximation of installed payload size.
-# Note: layers is fixed at 8, matching the number of RUN stages in the Containerfile.
-# This is determined by the build architecture and cannot be dynamically computed during build.
-
 log "INFO" "Finalization..."
 
 # Remove unwanted packages
@@ -66,12 +37,18 @@ if [[ $PACKAGES_REMOVED -lt 0 ]]; then
     PACKAGES_REMOVED=0
 fi
 
-# Disable COPRs to keep runtime clean
-if [ -f /tmp/copr-list.txt ]; then
-  log "INFO" "Disabling COPR repositories..."
-  while IFS= read -r copr; do
-    dnf5 -y copr disable "$copr" 2>/dev/null || true
-  done < /tmp/copr-list.txt
+# Disable build-time repositories to keep the runtime clean.
+log "INFO" "Disabling build-time repositories..."
+copr_disable_all
+rm -f /etc/yum.repos.d/nvidia-container-toolkit.repo
+dnf5 remove -y terra-release terra-gpg-keys 2>/dev/null || true
+
+ENABLED_COPRS="$(grep -l '^enabled=1' /etc/yum.repos.d/_copr:*.repo 2>/dev/null || true)"
+if [[ -n "$ENABLED_COPRS" ]]; then
+  die "COPR repositories are still enabled in the final image: ${ENABLED_COPRS}"
+fi
+if [[ -e /usr/share/dnf5/repos.d/terra.repo ]]; then
+  die "Terra repository was not removed from the final image"
 fi
 
 # Setup Flathub
@@ -110,8 +87,6 @@ done
 # Filesystem minimization
 log "INFO" "Removing unused system files..."
 rm -rf /usr/share/doc
-rm -rf /usr/share/doc/just
-rm -rf /usr/bin/chsh
 
 # Remove Skel fluff
 rm -rvf /etc/skel/.mozilla 2>/dev/null || true
@@ -119,6 +94,7 @@ rm -rvf /etc/skel/.config/user-tmpfiles.d 2>/dev/null || true
 
 # Boot cleanup
 log "INFO" "Sanitizing /boot..."
+# shellcheck disable=SC2114
 rm -rf /boot/*
 mkdir -p /boot
 
@@ -137,22 +113,26 @@ mkdir -p /var/log/journal
 log "INFO" "Cleaning temporary directories..."
 rm -rf /var/tmp/*
 chmod 1777 /var/tmp
-
-# Clean up temporary files
 rm -rf /tmp/*
-rm -f /tmp/copr-list.txt
 
-# Clean up build state file (phase counter persistence)
-rm -rf /var/lib/build-state
+# Remove the build context copied into the profile stage
+rm -rf /ctx
 
 # Fix systemd service permissions BEFORE dracut to avoid warnings
 log "INFO" "Fixing systemd service permissions..."
 find /usr/lib/systemd/system -type f -name "*.service" -exec chmod 644 {} + 2>/dev/null || true
 
-# Rebuild initramfs for any kernel modules
+# Rebuild the initramfs in the ostree/bootc location. dracut's default output
+# is /boot, which bootc ignores and container lint flags as non-empty.
+KERNEL_VERSION="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel | sort -V | tail -1)"
 if command -v dracut &>/dev/null; then
-  log "INFO" "Rebuilding initramfs..."
-  dracut --force --regenerate-all || die "Initramfs generation failed - build aborted"
+  log "INFO" "Rebuilding initramfs for ${KERNEL_VERSION}..."
+  mkdir -p "/usr/lib/modules/${KERNEL_VERSION}"
+  dracut --force --no-hostonly --kver "${KERNEL_VERSION}" \
+    "/usr/lib/modules/${KERNEL_VERSION}/initramfs.img" || die "Initramfs generation failed - build aborted"
+fi
+if [[ -n "$(ls -A /boot 2>/dev/null)" ]]; then
+  die "/boot is not empty after initramfs generation"
 fi
 
 log "INFO" "Finalization: Complete"
@@ -161,13 +141,27 @@ log "INFO" "Profile: ${HOST_PROFILE}"
 
 end_phase
 
-IFS='|' read -r duration image_size packages_installed packages_removed tags layers <<< "$(collect_build_metrics)"
+# Metrics are collected after end_phase (which writes the phase counter) and
+# before removing build state.
+DURATION="$(get_build_duration)"
+IMAGE_SIZE="$(du -sh /usr 2>/dev/null | cut -f1 || echo unknown)"
+PACKAGES_TOTAL="$(rpm -qa | wc -l)"
+DATE_STR="$(date +%Y%m%d)"
 
+# Runtime-only directories are recreated at boot; empty them so container lint
+# does not complain about stale build state.
+find /run -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true
+rm -rf /var/lib/build-state
+
+# Note: image size is a proxy (du -sh /usr); the final container size is not
+# available inside the build. Stages counts the image build stages.
 print_footer \
     "success" \
-    "${duration}" \
-    "${image_size}" \
-    "${layers}" \
-    "${packages_installed}" \
-    "${packages_removed}" \
-    "${tags}"
+    "${DURATION}" \
+    "${IMAGE_SIZE}" \
+    "9" \
+    "${PACKAGES_TOTAL}" \
+    "${PACKAGES_REMOVED}" \
+    "latest" \
+    "latest.${DATE_STR}" \
+    "${DATE_STR}"

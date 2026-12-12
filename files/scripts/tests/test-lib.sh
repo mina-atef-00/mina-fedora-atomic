@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034
 #
 # Test suite for lib.sh - Smart Output Filtering and Error Handling
 #
@@ -8,6 +9,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB_PATH="${SCRIPT_DIR}/../lib.sh"
 
+# shellcheck source=../lib.sh
 source "$LIB_PATH"
 
 TESTS_PASSED=0
@@ -923,11 +925,11 @@ test_json_github_actions_combo() {
     local has_json=false
     local has_annotation=false
     
-    if echo "$output" | grep -q '"level":"error"'; then
+    if grep -q '"level":"error"' <<< "$output"; then
         has_json=true
     fi
     
-    if echo "$output" | grep -q "::error"; then
+    if grep -q "::error" <<< "$output"; then
         has_annotation=true
     fi
     

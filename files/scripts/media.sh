@@ -5,7 +5,7 @@ source "/ctx/files/scripts/lib.sh"
 
 log_init
 
-start_phase "COPR Repositories"
+start_phase "Multimedia & Editors"
 
 log "INFO" "Multimedia, Codecs, Editors, and Git..."
 
@@ -27,7 +27,7 @@ PKGS=(
   "gh"
 )
 
-dnf_install_quiet "${PKGS[@]}"
+dnf_install "${PKGS[@]}"
 
 log "INFO" "Multimedia & Editors: Complete"
 
