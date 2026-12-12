@@ -104,6 +104,8 @@ rm -rf /var/lib/alternatives
 rm -rf /var/lib/freeipmi
 rm -rf /var/lib/greetd
 rm -rf /var/lib/AccountsService
+rm -rf /var/lib/iscsi
+rm -rf /var/lib/papirus-folders
 
 # General cleanup
 rm -rf /var/log/*
