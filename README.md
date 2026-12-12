@@ -12,7 +12,7 @@ profiles come out of the same source:
 | Profile | Image name | Target |
 |---|---|---|
 | `asus` | `mina-fedora-atomic-desktop` | Desktop, NVIDIA (`akmods-nvidia-open`), X11 and `modprobe` overrides |
-| `lnvo` | `mina-fedora-atomic-laptop` | Laptop, Intel (`i915`), `tlp` power management |
+| `lnvo` | `mina-fedora-atomic-laptop` | Laptop, Intel (`i915`), `power-profiles-daemon` |
 
 I use it on my own machines. This is not a
 general-purpose distribution: the README documents how I build it.
@@ -21,26 +21,27 @@ general-purpose distribution: the README documents how I build it.
 
 The build starts from Universal Blue's public `ghcr.io/ublue-os/base-main:45` image,
 a Fedora 45 base for bootc systems. That base OS, its kernel and its package set are
-inherited. Everything this repository adds is custom: the Containerfile, the eight
-build scripts under `files/scripts/`, and the system and per-profile config files
-under `files/system/` and `files/profiles/`.
+inherited. Everything this repository adds is custom: the Containerfile, the nine
+build scripts under `files/scripts/` (plus `lib/` helpers), and the system and
+per-profile config files under `files/system/` and `files/profiles/`.
 
-The Containerfile has twelve `FROM` stages. Three of them pull upstream images
-(`base-main:45` and the two `akmods` images). The other nine are the build chain: one
-copies `files/` into the build context, and eight each run one script from
+The Containerfile has thirteen `FROM` stages. Three of them pull upstream images
+(`base-main:45` and the two `akmods` images). The other ten are the build chain: one
+copies `files/` into the build context, and nine each run one script from
 `files/scripts/`:
 
 | Stage | Script | What it does |
 |---|---|---|
 | `ctx` | (build context) | Copies `files/` into the build context |
-| `setup` | `base.sh` | Pre-cleanup, environment prep, makes `/opt` immutable |
+| `setup` | `base.sh` | Pre-cleanup and environment preparation |
 | `akmods` | `akmods.sh` | Enables RPM Fusion, installs common akmods (`v4l2loopback`, `ublue-os-addons`) and, for the `asus` profile, the NVIDIA open kernel modules and userspace drivers |
-| `core` | `core.sh` | Core desktop, filesystems and networking; enables the COPR repos used later (including `duxlabs/dux-repo` for Dux) |
+| `core` | `core.sh` | Core desktop, filesystems and networking; enables `duxlabs/dux-repo` for Dux |
 | `media` | `media.sh` | Multimedia, codecs, editors, Git |
-| `apps` | `apps.sh` | CLI and GUI tools, remaining COPRs, sets Fish as the default shell, records the COPR list so `final.sh` can disable it |
+| `apps` | `apps.sh` | CLI and GUI tools, COPRs (yazi, tealdeer, topgrade), Terra (starship, bottom), sets Fish as the default shell, records the COPR list so `final.sh` can disable it |
 | `profile` | `profile.sh` | Profile-specific drivers, systemd units and configs; copies `files/profiles/<profile>/` and the shared `files/system/` tree into the image |
 | `theme` | `theme.sh` | Fonts (RPM, Nerd Fonts, Microsoft), Papirus icon theme, GTK defaults, icon and font caches |
-| `final` | `final.sh` | Removes unwanted packages, disables COPRs, sets up Flathub, cleans the package manager and menu, minimizes `/var` and boot, then runs `bootc container lint` |
+| `verify` | `verify.sh` | Fails the build if any required package, command, user unit or skel file is missing |
+| `final` | `final.sh` | Removes unwanted packages, disables build-time repositories, sets up Flathub, cleans the package manager and menu, minimizes `/var`, regenerates the ostree initramfs, and clears `/ctx`/build state. `bootc container lint` runs as a separate Containerfile step |
 
 Baked-in system config lives in `files/system/` (dnf config, `environment.d`, greetd,
 `sshd` on port 2200, sysusers, polkit rules, udev rules for controllers and bootc
@@ -143,11 +144,11 @@ sudo reboot
 `.github/workflows/build.yml` builds both profiles on push to `main` and on pull
 requests, then publishes to
 `ghcr.io/mina-atef-00/<image name>` and signs with cosign in key mode (`cosign.pub` is
-the public half). Both images are public on GHCR. `build-disk.yml` builds disk images
-on manual dispatch; `build-iso.yml` builds installer ISOs on manual dispatch and
-after each container build completes. `dependabot.yml` and `renovate.json5` are
-configured to propose action and base-image updates. The public key for verification
-is [`cosign.pub`](./cosign.pub).
+the public half). Both images are public on GHCR. `build-iso.yml` builds installer
+ISOs on manual dispatch and after each container build completes. `lint.yml` runs
+`bash -n`, ShellCheck and the helper-library unit tests on every push and pull
+request. `dependabot.yml` proposes GitHub Actions updates. The public key for
+verification is [`cosign.pub`](./cosign.pub).
 
 ## License
 

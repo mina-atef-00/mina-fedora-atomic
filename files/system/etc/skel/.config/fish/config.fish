@@ -1,5 +1,4 @@
 set fish_greeting
-fish_config theme choose "Catppuccin Mocha"
 
 # Add local bin directories to PATH
 fish_add_path $HOME/.npm-global/bin

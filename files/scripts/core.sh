@@ -5,22 +5,21 @@ source "/ctx/files/scripts/lib.sh"
 
 log_init
 
-start_phase "Package Installation"
+start_phase "Core Desktop"
 
 section "STAGE 3: Core Desktop + Filesystems + Networking"
 
-# Note: RPM Fusion already enabled in akmods stage for NVIDIA support
+# Note: RPM Fusion already enabled in the akmods stage for NVIDIA support
 
 # Enable COPR repositories needed for this layer
 log "INFO" "Enabling COPR repositories..."
-copr_enable_quiet dejan/rpms
-copr_enable_quiet duxlabs/dux-repo
+copr_enable duxlabs/dux-repo
 
 PKGS=(
   # Core Desktop
   "niri"
   "libdwarf"
-  "dms"
+  "DankMaterialShell"
   "greetd"
   "dux-greeter"
   "qt5ct"
@@ -64,7 +63,7 @@ PKGS=(
   "firewall-config"
 )
 
-dnf_install_quiet "${PKGS[@]}"
+dnf_install "${PKGS[@]}"
 
 log "INFO" "Core Desktop: Complete"
 

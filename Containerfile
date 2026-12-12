@@ -2,6 +2,14 @@
 # Stages organized by change frequency for optimal caching
 
 # ============================================================================
+# Global build arguments (single source of truth for the Fedora version)
+# ============================================================================
+ARG FEDORA_VERSION=45
+ARG BASE_IMAGE=ghcr.io/ublue-os/base-main:${FEDORA_VERSION}
+ARG AKMODS_IMAGE=ghcr.io/ublue-os/akmods:main-${FEDORA_VERSION}
+ARG AKMODS_NVIDIA_IMAGE=ghcr.io/ublue-os/akmods-nvidia-open:main-${FEDORA_VERSION}
+
+# ============================================================================
 # STAGE 0: BUILD CONTEXT
 # ============================================================================
 FROM scratch AS ctx
@@ -11,14 +19,17 @@ COPY files /files
 # STAGE 1: BASE SETUP
 # Base OS + cleanup + environment prep
 # ============================================================================
-FROM ghcr.io/ublue-os/base-main:45 AS base
+FROM ${BASE_IMAGE} AS base
 
 FROM base AS setup
 ARG HOST_PROFILE
 ARG IMAGE_NAME
+ARG BASE_IMAGE
 ENV HOST_PROFILE="${HOST_PROFILE}" \
-    IMAGE_NAME="${IMAGE_NAME}"
+    IMAGE_NAME="${IMAGE_NAME}" \
+    BASE_IMAGE="${BASE_IMAGE}"
 COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
 COPY --from=ctx /files/scripts/base.sh /ctx/files/scripts/base.sh
 RUN --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
@@ -31,13 +42,14 @@ RUN --mount=type=cache,dst=/var/cache \
 # NOTE: These tags must match the kernel version in base-main:45
 # Check https://github.com/ublue-os/akmods/pkgs/container/akmods for available tags
 # ============================================================================
-FROM ghcr.io/ublue-os/akmods:main-45 AS akmods-common
-FROM ghcr.io/ublue-os/akmods-nvidia-open:main-45 AS akmods-nvidia
+FROM ${AKMODS_IMAGE} AS akmods-common
+FROM ${AKMODS_NVIDIA_IMAGE} AS akmods-nvidia
 
 FROM setup AS akmods
 COPY --from=akmods-common /rpms /tmp/akmods-common
 COPY --from=akmods-nvidia /rpms /tmp/akmods-nvidia
 COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
 COPY --from=ctx /files/scripts/akmods.sh /ctx/files/scripts/akmods.sh
 ARG HOST_PROFILE
 ENV HOST_PROFILE="${HOST_PROFILE}"
@@ -47,10 +59,11 @@ RUN --mount=type=cache,dst=/var/cache \
 
 # ============================================================================
 # STAGE 3: CORE DESKTOP + FILESYSTEMS + NETWORKING
-# Includes RPM Fusion and dms COPR
+# Includes RPM Fusion and the Dux COPR
 # ============================================================================
 FROM akmods AS core
 COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
 COPY --from=ctx /files/scripts/core.sh /ctx/files/scripts/core.sh
 RUN --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
@@ -59,10 +72,11 @@ RUN --mount=type=cache,dst=/var/cache \
 
 # ============================================================================
 # STAGE 4: MULTIMEDIA + CODECS + EDITORS + GIT
-# Uses RPM Fusion already enabled in core stage
+# Uses RPM Fusion already enabled in the akmods stage
 # ============================================================================
 FROM core AS media
 COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
 COPY --from=ctx /files/scripts/media.sh /ctx/files/scripts/media.sh
 RUN --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
@@ -71,10 +85,11 @@ RUN --mount=type=cache,dst=/var/cache \
 
 # ============================================================================
 # STAGE 5: CLI TOOLS + GUI UTILITIES
-# Enables remaining COPR repos, stores list for cleanup
+# Enables remaining COPRs and Terra, stores the COPR list for cleanup
 # ============================================================================
 FROM media AS apps
 COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
 COPY --from=ctx /files/scripts/apps.sh /ctx/files/scripts/apps.sh
 RUN --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
@@ -102,6 +117,7 @@ RUN --mount=type=cache,dst=/var/cache \
 # ============================================================================
 FROM profile AS theme
 COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
 COPY --from=ctx /files/scripts/theme.sh /ctx/files/scripts/theme.sh
 RUN --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
@@ -109,11 +125,25 @@ RUN --mount=type=cache,dst=/var/cache \
     /ctx/files/scripts/theme.sh
 
 # ============================================================================
-# STAGE 8: FINALIZATION
+# STAGE 8: VERIFICATION
+# Fail the build if any required package, command or unit is missing
+# ============================================================================
+FROM theme AS verify
+COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
+COPY --from=ctx /files/scripts/verify.sh /ctx/files/scripts/verify.sh
+ARG HOST_PROFILE
+ENV HOST_PROFILE="${HOST_PROFILE}"
+RUN --mount=type=tmpfs,dst=/tmp \
+    /ctx/files/scripts/verify.sh
+
+# ============================================================================
+# STAGE 9: FINALIZATION
 # Cleanup, validation, and final setup
 # ============================================================================
-FROM theme AS final
+FROM verify AS final
 COPY --from=ctx /files/scripts/lib.sh /ctx/files/scripts/lib.sh
+COPY --from=ctx /files/scripts/lib /ctx/files/scripts/lib
 COPY --from=ctx /files/scripts/final.sh /ctx/files/scripts/final.sh
 ARG HOST_PROFILE
 ARG IMAGE_NAME

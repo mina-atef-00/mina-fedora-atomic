@@ -1,0 +1,14 @@
+[Unit]
+Description=Udiskie removable media automounter
+Documentation=man:udiskie(1)
+PartOf=default.target
+After=dbus.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/udiskie
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

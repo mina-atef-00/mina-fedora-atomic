@@ -5,7 +5,7 @@ source "/ctx/files/scripts/lib.sh"
 
 log_init
 
-start_phase "Service Configuration"
+start_phase "Profile & System Configuration"
 
 log "INFO" "Hardware Profile - ${HOST_PROFILE}..."
 
@@ -46,9 +46,9 @@ EOF
   fi
 
   # Desktop hardware tools
-  dnf_install_quiet i2c-tools ddcutil
+  dnf_install i2c-tools ddcutil
 
-  # Create NVIDIA CDI service
+  # Create NVIDIA CDI service (nvidia-ctk is installed in the akmods stage)
   cat >/usr/lib/systemd/system/nvctk-cdi.service <<'EOF'
 [Unit]
 Description=nvidia container toolkit CDI auto-generation
@@ -67,18 +67,18 @@ EOF
 
   # Copy profile-specific files
   if [ -d "/ctx/files/profiles/asus" ]; then
-    cp -r /ctx/files/profiles/asus/* / 2>/dev/null || true
+    cp -a /ctx/files/profiles/asus/. /
   fi
 
 elif [[ "$HOST_PROFILE" == "lnvo" ]]; then
   log "INFO" "Configuring LNVO Laptop Profile..."
 
   # Install laptop-specific packages (libva-intel-media-driver already installed in akmods stage)
-  dnf_install_quiet brightnessctl
+  dnf_install brightnessctl
 
   # Copy profile-specific files
   if [ -d "/ctx/files/profiles/lnvo" ]; then
-    cp -r /ctx/files/profiles/lnvo/* / 2>/dev/null || true
+    cp -a /ctx/files/profiles/lnvo/. /
   fi
 else
   die "Unknown HOST_PROFILE: '$HOST_PROFILE'. Valid profiles: asus, lnvo"
@@ -96,7 +96,7 @@ if [ -d "/ctx/files/system" ]; then
     fi
   done
 
-  cp -r /ctx/files/system/* / 2>/dev/null || true
+  cp -a /ctx/files/system/. /
 fi
 
 # --- SYSTEMD SERVICE MANAGEMENT ---
@@ -108,20 +108,15 @@ ENABLED_SERVICES=(
   "greetd.service"
   "bluetooth.service"
   "power-profiles-daemon.service"
-  "systemd-timesyncd.service"
   "systemd-resolved.service"
   "firewalld.service"
 )
 
-# Global services to be explicitly enabled
+# Global (user) services to be explicitly enabled
 ENABLED_GLOBAL_SERVICES=(
   "gnome-keyring-daemon.service"
   "gnome-keyring-daemon.socket"
-)
-
-# Presets to be explicitly enabled
-ENABLED_PRESETS=(
-  "udiskie"
+  "udiskie.service"
 )
 
 # Services to be explicitly disabled AND masked
@@ -141,16 +136,6 @@ done
 log "INFO" "Enabling global services..."
 for service in "${ENABLED_GLOBAL_SERVICES[@]}"; do
   systemctl enable --global "$service" &>/dev/null && log "INFO" "  [+] $service" || die "CRITICAL: Failed to enable $service globally"
-done
-
-# Apply presets (non-critical, just log warnings if they fail)
-log "INFO" "Applying presets..."
-for preset in "${ENABLED_PRESETS[@]}"; do
-  if systemctl preset --global "$preset" &>/dev/null; then
-    log "INFO" "  [+] $preset"
-  else
-    log "WARN" "  [!] Preset '$preset' not found (skipping)"
-  fi
 done
 
 # Disable and mask services
@@ -198,21 +183,19 @@ if [ -f "/usr/lib/pam.d/greetd-spawn" ]; then
 fi
 
 # Polkit & Udev
-[ -d "/usr/share/polkit-1/rules.d" ] && find /usr/share/polkit-1/rules.d -type f -exec chmod 644 {} +
-[ -d "/usr/lib/udev/rules.d" ] && find /usr/lib/udev/rules.d -type f -exec chmod 644 {} +
+find /usr/share/polkit-1/rules.d -type f -exec chmod 644 {} +
+find /usr/lib/udev/rules.d -type f -exec chmod 644 {} +
 
 # Environment
-[ -d "/etc/environment.d" ] && find /etc/environment.d -type f -exec chmod 644 {} +
+find /etc/environment.d -type f -exec chmod 644 {} +
 
 # --- BLUETOOTH CONFIGURATION ---
 if [ -f "/etc/bluetooth/main.conf" ]; then
   log "INFO" "Configuring Bluetooth AutoEnable..."
-  cat <<EOF >>/etc/bluetooth/main.conf
-
-[Policy]
-AutoEnable=true
-MultiProfile=single
-EOF
+  sed -i 's/^#\?AutoEnable=.*/AutoEnable=true/' /etc/bluetooth/main.conf
+  sed -i 's/^#\?MultiProfile=.*/MultiProfile=single/' /etc/bluetooth/main.conf
+  grep -q '^AutoEnable=' /etc/bluetooth/main.conf || sed -i '/^\[Policy\]/a AutoEnable=true' /etc/bluetooth/main.conf
+  grep -q '^MultiProfile=' /etc/bluetooth/main.conf || sed -i '/^\[Policy\]/a MultiProfile=single' /etc/bluetooth/main.conf
 fi
 
 # --- LAPTOP POWER CONFIGURATION ---
@@ -231,6 +214,6 @@ EOF
   chmod 644 /etc/systemd/logind.conf.d/10-mina-power.conf
 fi
 
-log "INFO" "Hardware Profile: Complete"
+log "INFO" "Profile & System Configuration: Complete"
 
 end_phase
