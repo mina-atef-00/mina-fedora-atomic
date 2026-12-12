@@ -9,6 +9,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIB_PATH="${SCRIPT_DIR}/../lib.sh"
 
+# Keep build-state writes out of the host filesystem when running tests.
+_TEST_STATE_DIR="$(mktemp -d)"
+export _BUILD_STATE_DIR="$_TEST_STATE_DIR"
+trap 'rm -rf "$_TEST_STATE_DIR"' EXIT
+
 # shellcheck source=../lib.sh
 source "$LIB_PATH"
 
