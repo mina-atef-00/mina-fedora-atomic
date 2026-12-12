@@ -94,7 +94,7 @@ rm -rvf /etc/skel/.config/user-tmpfiles.d 2>/dev/null || true
 
 # Boot cleanup
 log "INFO" "Sanitizing /boot..."
-# shellcheck disable=SC2114
+# shellcheck disable=SC2114,SC2115
 rm -rf /boot/*
 mkdir -p /boot
 
